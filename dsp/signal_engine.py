@@ -1,5 +1,5 @@
 import numpy as np
-from scipy.signal import iirnotch, filtfilt, butter
+from scipy.signal import iirnotch, filtfilt, butter, spectrogram
 
 def generate_advanced_ecg_signal(heart_rate, pathology="Normal Sinus Rhythm", duration=4, sampling_rate=250):
     total_samples = duration * sampling_rate
@@ -52,3 +52,8 @@ def apply_digital_filters(noisy_signal, sampling_rate=250):
     fully_filtered = filtfilt(b_band, a_band, notch_filtered)
     
     return fully_filtered
+
+def compute_spectrogram(signal, sampling_rate=250):
+    # Çözünürlüğü jilet gibi yapmak için nperseg 128'e, overlap 110'a çekildi
+    frequencies, times, spectrogram_data = spectrogram(signal, fs=sampling_rate, nperseg=128, noverlap=110)
+    return times, frequencies, spectrogram_data

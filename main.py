@@ -3,21 +3,21 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.fft import fft, fftfreq
 
-# Custom Modüllerimizi Kurumsal Yapıdan Import Ediyoruz
 from database.data_manager import load_data, save_data, delete_patient
-from dsp.signal_engine import generate_advanced_ecg_signal, apply_digital_filters
+from dsp.signal_engine import generate_advanced_ecg_signal, apply_digital_filters, compute_spectrogram
 from ai.diagnostics import analyze_cardiac_intelligence
+from ai.ml_classifier import train_static_cardiac_model, predict_pathology_with_ml
 
-# --- STREAMLIT WEB APP ---
-st.set_page_config(page_title="Clinical Patient Management v3.0-Moduler", layout="wide")
+if 'ml_model' not in st.session_state:
+    st.session_state['ml_model'] = train_static_cardiac_model()
 
-st.title("🏥 Clinical Intelligence Engine & Advanced DSP Research Suite (Modüler)")
-st.markdown("Enterprise-Grade Architecture: Decoupled UI, Data, Filter-Pipelines, and Expert AI Engine.")
+st.set_page_config(page_title="Clinical Research Suite v4.1", layout="wide")
+st.title("🏥 Clinical Intelligence Platform & Advanced DSP Labs (v4.1)")
+st.markdown("Architectural Paradigm: Decoupled UI, High-Res STFT Spectrograms, and Calibrated Random Forest Model.")
 
 db_data = load_data()
 patients = db_data["patients"]
 
-# Layout: Sidebar
 with st.sidebar:
     st.header("👤 Patient Registration")
     with st.form("patient_form", clear_on_submit=True):
@@ -50,8 +50,7 @@ with st.sidebar:
             st.success(f"Success: {f_name} {l_name} added!")
             st.rerun()
 
-# Main Screen Tabs
-tab1, tab2, tab3 = st.tabs(["📋 Clinical Database", "📊 Analytics Dashboard", "👁️ AI Cardiology Research Center"])
+tab1, tab2, tab3 = st.tabs(["📋 Clinical Database", "📊 Analytics Dashboard", "🔬 Advanced AI & Spectrogram Lab"])
 
 with tab1:
     st.subheader("Registered Patients")
@@ -97,9 +96,9 @@ with tab2:
             st.pyplot(fig2)
 
 with tab3:
-    st.subheader("👁️ Automated Neural Pattern Recognition & Segmentation Lab")
+    st.subheader("🔬 Real-time Short-Time Fourier Transform & Random Forest Core")
     if not patients:
-        st.info("Register a patient to access the AI Diagnostic suite.")
+        st.info("Register a patient to access the v4.1 Research Suite.")
     else:
         c1, c2 = st.columns(2)
         with c1:
@@ -108,67 +107,71 @@ with tab3:
             selected_patient = patient_options[selected_patient_key]
             p_hr = selected_patient.get("vitals", {}).get("heart_rate", 72)
         with c2:
-            sim_pathology = st.selectbox("Simulate Clinical Pathology Scenario:", 
-                                         ["Normal Sinus Rhythm", "Arrhythmia (PVC)"])
+            sim_pathology = st.selectbox("Simulate Clinical Pathology Scenario:", ["Normal Sinus Rhythm", "Arrhythmia (PVC)"])
         
-        # Modüllerimizden fonksiyonları çağırıyoruz
         sampling_rate = 250
         time, noisy_signal, clean_reference = generate_advanced_ecg_signal(heart_rate=p_hr, pathology=sim_pathology, sampling_rate=sampling_rate)
         filtered_signal = apply_digital_filters(noisy_signal, sampling_rate=sampling_rate)
-        peaks, computed_hr, sdnn, ai_diagnosis, ai_severity, qt_ms = analyze_cardiac_intelligence(time, filtered_signal, sampling_rate=sampling_rate)
         
-        st.markdown("### 🧠 Real-time AI Automated Diagnosis Board")
-        if ai_severity == "Error":
-            st.error(f"🚨 **CRITICAL DIAGNOSIS:** {ai_diagnosis} | Computed HR: {computed_hr} BPM | SDNN: {sdnn} ms")
-        elif ai_severity == "Warning":
-            st.warning(f"⚠️ **PHYSIOLOGICAL ALERT:** {ai_diagnosis} | Computed HR: {computed_hr} BPM")
-        else:
-            st.success(f"✅ **CARDIOVASCULAR HEALTH:** {ai_diagnosis} | Computed HR: {computed_hr} BPM")
-            
-        col_m1, col_m2, col_m3, col_m4 = st.columns(4)
-        with col_m1:
-            st.metric(label="Calculated R-R Mean", value=f"{round(60000.0/computed_hr, 1) if computed_hr>0 else 0} ms")
-        with col_m2:
-            st.metric(label="Automated QT-Segment", value=f"{qt_ms} ms")
-        with col_m3:
-            st.metric(label="Autonomic Jitter (SDNN)", value=f"{sdnn} ms")
-        with col_m4:
-            st.metric(label="Clinical State", value="⚠️ Ventricular Focus" if sim_pathology == "Arrhythmia (PVC)" else "Stable Sinus")
+        peaks, computed_hr, sdnn, ai_diag, ai_sev, qt_ms = analyze_cardiac_intelligence(time, filtered_signal, sampling_rate=sampling_rate)
+        
+        r_r_intervals_ms = np.diff(np.array(peaks)) / sampling_rate * 1000.0 if len(peaks) > 1 else np.array([])
+        ml_diagnosis, ml_confidence = predict_pathology_with_ml(st.session_state['ml_model'], r_r_intervals_ms, filtered_signal)
+        
+        st.markdown("### 🤖 Live Machine Learning Classifier Output")
+        ml_col1, ml_col2 = st.columns([3, 1])
+        with ml_col1:
+            if "Normal" in ml_diagnosis:
+                st.success(f"🧠 **Random Forest Prediction:** {ml_diagnosis}")
+            else:
+                st.error(f"🚨 **Random Forest Pathological Detection:** {ml_diagnosis}")
+        with ml_col2:
+            st.metric(label="ML Model Confidence", value=f"{ml_confidence} %")
 
         pane1, pane2 = st.columns([3, 2])
         
         with pane1:
-            st.markdown("#### ⏳ Time-Domain Diagnostic Waveform")
-            fig_time, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6), sharex=True)
+            st.markdown("#### ⏳ Filtered Signal & Live Time-Frequency Spectrogram")
             
-            ax1.plot(time, noisy_signal, color='#e74c3c', linewidth=0.9, alpha=0.7)
-            ax1.set_ylabel("Amplitude")
-            ax1.grid(True, linestyle=':')
+            # Akademik şablonu zorla devreye sokuyoruz
+            fig_time, (ax_sig, ax_spec) = plt.subplots(2, 1, figsize=(10, 7.5))
+            fig_time.subplots_adjust(hspace=0.38)
             
-            ax2.plot(time, filtered_signal, color='#1abc9c', linewidth=1.5)
+            ax_sig.plot(time, filtered_signal, color='#2b6cb0', linewidth=1.8, label='Filtered ECG')
             if len(peaks) > 0:
-                ax2.scatter(time[peaks], filtered_signal[peaks], color='#9b59b6', marker='*', s=150, zorder=5, label='AI Detected R-Peak')
-                if sim_pathology == "Arrhythmia (PVC)" and len(peaks) >= 3:
-                    pvc_time = time[peaks[2]]
-                    ax2.axvspan(pvc_time - 0.2, pvc_time + 0.3, color='#e74c3c', alpha=0.15, label='Abnormal Ventricular Pattern')
-            ax2.set_xlabel("Time (seconds)")
-            ax2.set_ylabel("Amplitude")
-            ax2.grid(True, linestyle=':')
-            ax2.legend(loc='upper right', fontsize=8)
+                ax_sig.scatter(time[peaks], filtered_signal[peaks], color='#dd6b20', marker='o', s=60, zorder=5, label='Detected R-Peaks')
+            ax_sig.set_title("Cascaded Filter Output (Time Domain)", fontsize=10, weight='bold')
+            ax_sig.set_ylabel("Amplitude (mV)", fontsize=9)
+            ax_sig.set_xlim(0, 4)
+            ax_sig.legend(loc='upper right', fontsize=8)
+            
+            # Yüksek Çözünürlüklü MAGMA Spektrogram Motoru
+            spec_times, spec_freqs, spec_data = compute_spectrogram(filtered_signal, sampling_rate)
+            pcm = ax_spec.pcolormesh(spec_times, spec_freqs, 10 * np.log10(spec_data + 1e-10), cmap='magma', shading='gouraud')
+            ax_spec.set_title("Short-Time Fourier Transform Spectrogram (Time-Frequency Domain)", fontsize=10, weight='bold')
+            ax_spec.set_xlabel("Time (seconds)", fontsize=9)
+            ax_spec.set_ylabel("Frequency (Hz)", fontsize=9)
+            ax_spec.set_ylim(0, 45) 
+            
+            cbar = fig_time.colorbar(pcm, ax=ax_spec, pad=0.02, aspect=15)
+            cbar.set_label('Power Spectral Density (dB/Hz)', fontsize=8)
+            
             st.pyplot(fig_time)
             
         with pane2:
-            st.markdown("#### ⚡ Fourier Magnitude Spectrum (FFT)")
+            st.markdown("#### ⚡ Standard FFT Magnitude Spectrum")
             N = len(time)
             xf = fftfreq(N, 1 / sampling_rate)[:N//2]
             fft_noisy_side = 2.0/N * np.abs(fft(noisy_signal)[0:N//2])
             fft_filtered_side = 2.0/N * np.abs(fft(filtered_signal)[0:N//2])
             
-            fig_freq, ax_f = plt.subplots(figsize=(7, 6))
-            ax_f.plot(xf, fft_noisy_side, color='#e74c3c', linewidth=0.9, alpha=0.5, label='Pre-Filter')
-            ax_f.plot(xf, fft_filtered_side, color='#1abc9c', linewidth=1.3, label='Clean')
-            ax_f.set_xlim(0, 80)
-            ax_f.set_ylim(0, 0.4)
-            ax_f.grid(True, linestyle=':')
-            ax_f.legend(loc='upper right')
+            fig_freq, ax_f = plt.subplots(figsize=(7, 6.3))
+            ax_f.plot(xf, fft_noisy_side, color='#e53e3e', linewidth=0.8, alpha=0.35, label='Raw Input')
+            ax_f.plot(xf, fft_filtered_side, color='#38a169', linewidth=1.5, label='Filtered Output')
+            ax_f.set_title("Fourier Transformation Power Profile", fontsize=10, weight='bold')
+            ax_f.set_xlabel("Frequency (Hz)", fontsize=9)
+            ax_f.set_ylabel("Magnitude", fontsize=9)
+            ax_f.set_xlim(0, 75)
+            ax_f.set_ylim(0, 0.35)
+            ax_f.legend(loc='upper right', fontsize=9)
             st.pyplot(fig_freq)
